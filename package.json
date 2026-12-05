@@ -1,0 +1,19 @@
+{
+  "name": "pieceverse",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/build.mjs",
+    "test": "tsc && node scripts/build.mjs && node --test tests/*.test.mjs",
+    "dev": "pnpm build && node scripts/serve.mjs",
+    "preview": "node scripts/serve.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3"
+  }
+}
