@@ -11,7 +11,7 @@ export const WORLDS = [
   'Полярне сяйво', 'Японський сад', 'Вулканічний острів', 'Корабель у штормі',
   'Саванна', 'Осінній ліс', 'Місто на хмарах', 'Зимова обсерваторія',
 ] as const;
-export interface Game { order: number[]; placed: number[] }
+export interface Game { order: number[] }
 export interface Save { world: number; level: number; games: Record<string, Game>; unlocked: number[] }
 export const keyFor = (world: number, level: number) => `${world}:${level}`;
 export const countFor = (level: number) => LEVELS[level].cols * LEVELS[level].rows;
@@ -23,15 +23,19 @@ export function shuffle<T>(values: readonly T[], random = Math.random): T[] {
   }
   return result;
 }
+export const correctCount = (game: Game) => game.order.reduce((n, id, slot) => n + Number(id === slot), 0);
+export const complete = (game: Game) => correctCount(game) === game.order.length;
 export function newGame(count: number, random = Math.random): Game {
-  return { order: shuffle(Array.from({ length: count }, (_, i) => i), random), placed: [] };
+  const game = { order: shuffle(Array.from({ length: count }, (_, i) => i), random) };
+  if (count > 1 && complete(game)) [game.order[0], game.order[1]] = [game.order[1], game.order[0]];
+  return game;
 }
-export function place(game: Game, piece: number, slot: number): Game {
-  if (piece !== slot || !game.order.includes(piece) || game.placed.includes(piece)) return game;
-  return { ...game, placed: [...game.placed, piece] };
+export function swap(game: Game, from: number, to: number): Game {
+  if (from === to || !validIndex(from, game.order.length) || !validIndex(to, game.order.length)) return game;
+  const order = [...game.order];
+  [order[from], order[to]] = [order[to], order[from]];
+  return { order };
 }
-export const remaining = (game: Game) => game.order.filter(id => !game.placed.includes(id));
-export const complete = (game: Game) => game.order.length === game.placed.length;
 export function crop(id: number, cols: number, rows: number) {
   return { size: `${cols * 100}% ${rows * 100}%`, position: `${(id % cols) / (cols - 1) * 100}% ${Math.floor(id / cols) / (rows - 1) * 100}%` };
 }
@@ -52,10 +56,18 @@ export function parseSave(raw: string | null): Save {
     if (!record(value.games)) return fallback;
     for (let w = 0; w < WORLDS.length; w++) for (let l = 0; l < LEVELS.length; l++) {
       const key = keyFor(w, l), game = value.games[key], count = countFor(l);
-      if (record(game) && validIds(game.order, count) && game.order.length === count && validIds(game.placed, count)) {
-        fallback.games[key] = { order: game.order, placed: game.placed };
-        if (game.placed.length === count && !fallback.unlocked.includes(w)) fallback.unlocked.push(w);
+      if (!record(game) || !validIds(game.order, count) || game.order.length !== count) continue;
+      let order = game.order;
+      // Migrate old tray saves: keep placed tiles and fill the remaining slots.
+      if ('placed' in game) {
+        if (!validIds(game.placed, count)) continue;
+        const placed = new Set(game.placed);
+        const unplaced = order.filter(id => !placed.has(id));
+        let next = 0;
+        order = order.map((_, slot) => placed.has(slot) ? slot : unplaced[next++]);
       }
+      fallback.games[key] = { order };
+      if (complete({ order }) && !fallback.unlocked.includes(w)) fallback.unlocked.push(w);
     }
   } catch { /* Corrupt or unavailable storage starts a fresh session. */ }
   return fallback;
