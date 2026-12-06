@@ -13,36 +13,33 @@ with sync_playwright() as p:
         page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(URL)
         expect(page.locator('[data-world]')).to_have_count(20)
         page.locator('[data-world="0"]').click()
-        expect(page.locator('.slot')).to_have_count(12)
-        first=page.locator('[data-piece]').first;id=int(first.get_attribute('data-piece'));first.click()
-        wrong=(id+1)%12;page.locator(f'[data-slot="{wrong}"]').click();expect(page.locator('.slot')).to_have_count(12)
-        page.locator(f'[data-slot="{id}"]').click();expect(page.locator('.placed')).to_have_count(1)
-        if not touch:
-            piece=page.locator('[data-piece]').first;id2=piece.get_attribute('data-piece');target=page.locator(f'[data-slot="{id2}"]');piece.drag_to(target);expect(page.locator('.placed')).to_have_count(2)
-        else:
-            # Tap input is delivered through real touch events.
-            piece=page.locator('[data-piece]').first;id2=piece.get_attribute('data-piece');piece.tap();page.locator(f'[data-slot="{id2}"]').tap();expect(page.locator('.placed')).to_have_count(2)
-        page.reload();expect(page.locator('.placed')).to_have_count(2)
-        # Collapse collection after reload.
+        def board():
+            return [int(x) for x in page.locator('[data-slot]').evaluate_all("els=>els.map(el=>el.dataset.piece)")]
+        def tile(slot): return page.locator(f'[data-slot="{slot}"]')
+        before=board();assert len(before)==12 and sorted(before)==list(range(12))
+        (tile(0).tap if touch else tile(0).click)();(tile(1).tap if touch else tile(1).click)()
+        after=before[:];after[0],after[1]=after[1],after[0];assert board()==after
+        if not touch and after!=list(range(12)):
+            a=tile(2).bounding_box();z=tile(3).bounding_box();page.mouse.move(a['x']+a['width']/2,a['y']+a['height']/2);page.mouse.down();page.mouse.move(z['x']+z['width']/2,z['y']+z['height']/2,steps=8);page.mouse.up();after[2],after[3]=after[3],after[2];assert board()==after
+        page.reload();assert board()==after
         page.locator('.top [data-action="collection"]').click()
-        page.locator('[data-action="hint"]').click();expect(page.locator('[data-action="hint"]')).to_have_attribute('aria-pressed','true')
-        page.locator('[data-action="hint"]').click()
-        page.locator('#level').select_option('3');expect(page.locator('.slot')).to_have_count(192);expect(page.locator('.piece')).to_have_count(24)
-        page.locator('[data-action="more"]').click();expect(page.locator('.pager span')).to_have_text('2 / 8')
-        page.locator('[data-action="shuffle"]').click();expect(page.locator('.pager span')).to_have_text('1 / 8')
-        page.locator('#level').select_option('0');expect(page.locator('.placed')).to_have_count(2)
-        # Complete the actual UI game and check persistent collection.
-        while page.locator('[data-piece]').count():
-            piece=page.locator('[data-piece]').first;pid=piece.get_attribute('data-piece');piece.click();page.locator(f'[data-slot="{pid}"]').click()
+        if after!=list(range(12)):
+            page.locator('[data-action="hint"]').click();expect(page.locator('.reference')).to_be_visible();page.locator('[data-action="hint"]').click()
+        page.locator('#level').select_option('3');assert sorted(board())==list(range(192))
+        page.locator('[data-action="shuffle"]').click();assert sorted(board())==list(range(192))
+        page.locator('#level').select_option('0');assert board()==after
+        for slot in range(12):
+            ids=board();other=ids.index(slot)
+            if other!=slot: tile(slot).click();tile(other).click()
         expect(page.locator('.success')).to_be_visible();expect(page.locator('.top b')).to_have_text('1/20')
         page.wait_for_function("navigator.serviceWorker.controller !== null")
         assert page.evaluate("async()=>{const keys=await caches.keys();const cache=await caches.open(keys.find(k=>k.startsWith('pieceverse-')));return (await cache.keys()).length===28}")
         ctx.set_offline(True);page.reload();expect(page.locator('.success')).to_be_visible();expect(page.locator('[data-world]')).to_have_count(20)
         assert page.evaluate("async()=>{const img=new Image();img.src='./worlds/20.webp';await img.decode();return img.naturalWidth===960}")
-        page.locator('.top [data-action="collection"]').click();page.locator('[data-action="next"]').click();expect(page.locator('.slot')).to_have_count(12)
+        page.locator('.top [data-action="collection"]').click();page.locator('[data-action="next"]').click();expect(page.locator('[data-slot]')).to_have_count(12)
         assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth+1')
         page.screenshot(path=str(OUT/f'{name}.png'),full_page=True)
         assert not errors,errors
-        print(f'{name}: PASS placement, invalid move, persistence, levels, completion, offline navigation and image cache')
+        print(f'{name}: PASS swaps, persistence, levels, completion, offline navigation and image cache')
         ctx.close()
     browser.close()
