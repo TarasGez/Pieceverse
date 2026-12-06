@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, WORLDS, countFor, newGame, swap, groupFor, joined, complete, correctCount, crop, parseSave, shuffle } from '../build/game.js';
+import { LEVELS, THEMES, SCENES, sceneIds, sceneImage, revealedImage, newJoinedSlots, countFor, newGame, swap, groupFor, joined, complete, correctCount, crop, parseSave, shuffle } from '../build/game.js';
 test('20 worlds and four difficulty sizes', () => {
-  assert.equal(new Set(WORLDS).size, 20);
+  assert.equal(new Set(SCENES.map(scene=>scene.title)).size, 20);
+  assert.equal(THEMES.length,5);
+  assert.deepEqual(THEMES.flatMap((_,i)=>sceneIds(i)),Array.from({length:20},(_,i)=>i));
+  assert.deepEqual(sceneIds(-1),[]);
   assert.deepEqual(LEVELS.map((_, i) => countFor(i)), [12,48,108,192]);
 });
 test('new board contains every piece and is never already solved', () => {
@@ -61,4 +64,17 @@ test('saved boards resume and invalid permutations are rejected',()=>{
 });
 test('legacy saves migrate with placed pieces preserved; completed worlds stay unlocked',()=>{
   const order=Array.from({length:12},(_,i)=>11-i),old=parseSave(JSON.stringify({games:{'0:0':{order,placed:[3,7]},'1:0':{order,placed:order}}}));assert.equal(old.games['0:0'].order[3],3);assert.equal(old.games['0:0'].order[7],7);assert.equal(new Set(old.games['0:0'].order).size,12);assert.deepEqual(old.unlocked,[1]);old.games['1:0']=newGame(12);assert.deepEqual(parseSave(JSON.stringify(old)).unlocked,[1]);
+});
+
+test('only completed scenes expose gallery artwork, including after reload',()=>{
+  const save=parseSave(JSON.stringify({unlocked:[3]}));
+  assert.equal(revealedImage(save,0),null);
+  assert.equal(revealedImage(save,3),sceneImage(3));
+  assert.equal(revealedImage(parseSave(null),3),null);
+});
+test('join animation targets only newly formed edges, not translated existing edges',()=>{
+  const g={order:[4,5,0,6,3,2,1,7]};
+  const merged=swap(g,2,3,4);
+  assert.deepEqual(newJoinedSlots(g,merged,4).sort((a,b)=>a-b),[1,2]);
+  assert.deepEqual(newJoinedSlots(merged,merged,4),[]);
 });
