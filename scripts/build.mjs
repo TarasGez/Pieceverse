@@ -1,7 +1,10 @@
 import { cp, mkdir, readdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { buildArt } from './art.mjs';
 await rm('dist',{recursive:true,force:true}); await mkdir('dist');
 await cp('build','dist',{recursive:true}); await cp('public','dist',{recursive:true}); await cp('index.html','dist/index.html');
+await rm('dist/worlds',{recursive:true,force:true});
+await buildArt('dist/scenes');
 const files = (await readdir('dist',{recursive:true,withFileTypes:true})).filter(x=>x.isFile()).map(x=>`${x.parentPath.replace(/^dist\/?/,'')}/${x.name}`.replace(/^\//,'')).sort();
 const hash=createHash('sha256').update(await readFile(new URL(import.meta.url))); for (const file of files) hash.update(file).update(await readFile(`dist/${file}`));
 const version=hash.digest('hex').slice(0,16);
