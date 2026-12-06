@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import vm from 'node:vm';
 
-test('all 20 WebP images, manifest and PWA icons are in production build', async()=>{
-  const names=await readdir('dist/worlds');assert.equal(names.length,20);
-  for(let n=1;n<=20;n++){const image=await readFile(`dist/worlds/${String(n).padStart(2,'0')}.webp`);assert.equal(image.toString('ascii',0,4),'RIFF');assert.equal(image.toString('ascii',8,12),'WEBP');}
+test('all 20 distinct mystery SVG scenes, manifest and PWA icons are in production build', async()=>{
+  const names=await readdir('dist/scenes');assert.equal(names.length,20);
+  const scenes=new Set();for(let n=1;n<=20;n++){const image=await readFile(`dist/scenes/${String(n).padStart(2,'0')}.svg`,'utf8');assert.match(image,/^<svg .*width="960" height="720"/);assert.match(image,/<\/svg>$/);assert.match(image,/radialGradient/);scenes.add(image);}
+  assert.equal(scenes.size,20);
   const manifest=JSON.parse(await readFile('dist/manifest.webmanifest','utf8'));assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'./');
   for(const icon of manifest.icons){const data=await readFile(`dist/${icon.src}`);const [w,h]=icon.sizes.split('x').map(Number);assert.equal(data.readUInt32BE(16),w);assert.equal(data.readUInt32BE(20),h);}
 });
@@ -18,7 +19,7 @@ test('service worker precaches all files, cleans stale versions and returns cach
   vm.runInNewContext(await readFile('dist/sw.js','utf8'),{self,caches,URL,Request,fetch:async()=>{fetchCalls++;throw new Error('offline');}});
   let result;const run=async(name)=>{handlers[name]({waitUntil:p=>{result=p;}});await result;};failInstall=true;await assert.rejects(run('install'),/incomplete cache/);assert.equal(skipped,0);assert.deepEqual(deleted,[]);failInstall=false;await run('install');assert.equal(cacheData.size,28);assert.equal(skipped,1);assert.deepEqual(deleted,[]);await run('activate');assert.deepEqual(deleted,[old]);assert.equal(claimed,1);
   const request=async(url,mode='same-origin')=>{let response;handlers.fetch({request:{url,method:'GET',mode},respondWith:p=>{response=p;}});return response;};
-  assert.deepEqual(await request(root+'worlds/20.webp'),{cached:'./worlds/20.webp'});assert.equal(fetchCalls,0);
+  assert.deepEqual(await request(root+'scenes/20.svg'),{cached:'./scenes/20.svg'});assert.equal(fetchCalls,0);
   assert.deepEqual(await request(root+'unknown','navigate'),{cached:'./index.html'});assert.equal(fetchCalls,1);
   assert.equal(await request('https://outside.test/'),undefined);
 });
