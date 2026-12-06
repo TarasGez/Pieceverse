@@ -30,11 +30,56 @@ export function newGame(count: number, random = Math.random): Game {
   if (count > 1 && complete(game)) [game.order[0], game.order[1]] = [game.order[1], game.order[0]];
   return game;
 }
-export function swap(game: Game, from: number, to: number): Game {
-  if (from === to || !validIndex(from, game.order.length) || !validIndex(to, game.order.length)) return game;
-  const order = [...game.order];
-  [order[from], order[to]] = [order[to], order[from]];
-  return { order };
+// Two board neighbors are joined only when their original image edges match in orientation.
+export function joined(game: Game, a: number, b: number, cols: number): boolean {
+  const n = game.order.length;
+  if (!validIndex(a, n) || !validIndex(b, n)) return false;
+  const dx = b % cols - a % cols, dy = Math.floor(b / cols) - Math.floor(a / cols);
+  if (Math.abs(dx) + Math.abs(dy) !== 1) return false;
+  const first = game.order[a], second = game.order[b];
+  return second % cols - first % cols === dx && Math.floor(second / cols) - Math.floor(first / cols) === dy;
+}
+export function groupFor(game: Game, slot: number, cols: number): number[] {
+  if (!validIndex(slot, game.order.length)) return [];
+  const group = new Set([slot]), pending = [slot];
+  for (let i = 0; i < pending.length; i++) {
+    const current = pending[i];
+    for (const neighbor of [current - cols, current - 1, current + 1, current + cols]) {
+      if (!group.has(neighbor) && joined(game, current, neighbor, cols)) {
+        group.add(neighbor); pending.push(neighbor);
+      }
+    }
+  }
+  return [...group];
+}
+function preservesJoins(before: Game, after: Game, cols: number): boolean {
+  const positions = new Map(after.order.map((id, slot) => [id, slot]));
+  return before.order.every((id, slot) => [slot + 1, slot + cols].every(neighbor => {
+    if (!joined(before, slot, neighbor, cols)) return true;
+    const a = positions.get(id), b = positions.get(before.order[neighbor]);
+    return a !== undefined && b !== undefined && joined(after, a, b, cols);
+  }));
+}
+export function swap(game: Game, from: number, to: number, cols: number): Game {
+  const n = game.order.length;
+  if (!Number.isInteger(cols) || cols < 1 || n % cols !== 0 || from === to || !validIndex(from, n) || !validIndex(to, n)) return game;
+  const dx = to % cols - from % cols, dy = Math.floor(to / cols) - Math.floor(from / cols);
+  const group = new Set(groupFor(game, from, cols));
+  for (const slot of group) {
+    const x = slot % cols + dx, y = Math.floor(slot / cols) + dy;
+    if (x < 0 || x >= cols || y < 0 || y >= n / cols) return game;
+  }
+  const delta = dy * cols + dx, order = [...game.order];
+  // Translate the group; each overlapping chain moves the displaced endpoint to its vacant start.
+  for (const slot of group) order[slot + delta] = game.order[slot];
+  for (const slot of group) {
+    if (group.has(slot - delta)) continue;
+    let end = slot + delta;
+    while (group.has(end)) end += delta;
+    order[slot] = game.order[end];
+  }
+  const after = { order };
+  return preservesJoins(game, after, cols) ? after : game;
 }
 export function crop(id: number, cols: number, rows: number) {
   return { size: `${cols * 100}% ${rows * 100}%`, position: `${(id % cols) / (cols - 1) * 100}% ${Math.floor(id / cols) / (rows - 1) * 100}%` };
