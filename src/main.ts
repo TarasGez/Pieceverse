@@ -15,7 +15,7 @@ const currentKey = () => keyFor(save.world,save.level);
 function game(): Game { return save.games[currentKey()] ??= newGame(countFor(save.level)); }
 function persist() { try { localStorage.setItem(STORAGE,JSON.stringify(save)); } catch { storageAvailable = false; } }
 function worldDone(w: number) { return save.unlocked.includes(w); }
-function switchGame(w: number,l: number) {view='play';folder=themeFor(w);save.world=w;save.level=l;selected=null;hint=false;zoom=false;message='';render();}
+function switchGame(w: number,l: number) {view='play';folder=themeFor(w);save.world=w;save.level=l;selected=null;hint=false;zoom=false;message='';game();persist();render();}
 function pieceStyle(id: number) { const {cols,rows}=LEVELS[save.level];const c=crop(id,cols,rows);return `background-image:url('${sceneImage(save.world)}');background-size:${c.size};background-position:${c.position}`; }
 function seamClasses(g: Game, slot: number, cols: number): string {
   return [[slot - cols, 'join-top'], [slot + 1, 'join-right'], [slot + cols, 'join-bottom'], [slot - 1, 'join-left']]
@@ -176,7 +176,7 @@ app.addEventListener('pointerup', event => {
 app.addEventListener('click', event => { if (suppressClick && event.detail !== 0) { suppressClick = false; event.stopImmediatePropagation(); event.preventDefault(); } }, true);
 app.addEventListener('pointercancel', event => { if (drag?.pointer === event.pointerId) clearDrag(); });
 app.addEventListener('lostpointercapture', event => { if (drag?.pointer === event.pointerId) clearDrag(); });
-game();persist();render();
+render();
 function updateOfflineStatus(text:string){offlineStatus=text;const el=app.querySelector('.offline');if(el)el.textContent=text;}
 if ('serviceWorker' in navigator) {
   const workers = navigator.serviceWorker;
