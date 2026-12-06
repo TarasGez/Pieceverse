@@ -106,4 +106,22 @@ app.addEventListener('pointercancel', event => { if (drag?.pointer === event.poi
 app.addEventListener('lostpointercapture', event => { if (drag?.pointer === event.pointerId) clearDrag(); });
 game();persist();render();
 function updateOfflineStatus(text:string){offlineStatus=text;const el=app.querySelector('.offline');if(el)el.textContent=text;}
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>updateOfflineStatus('● Офлайн готово')).catch(()=>updateOfflineStatus('Офлайн недоступний'));}else updateOfflineStatus('Офлайн недоступний');
+if ('serviceWorker' in navigator) {
+  const workers = navigator.serviceWorker;
+  let controller = workers.controller;
+  let reloading = false;
+  workers.addEventListener('controllerchange', () => {
+    const next = workers.controller;
+    if (controller && next && next !== controller && !reloading) {
+      reloading = true;
+      window.location.reload();
+    }
+    controller = next;
+  });
+  workers.register('./sw.js', { updateViaCache: 'none' }).then(registration => {
+    const check = () => { if (document.visibilityState === 'visible') void registration.update().catch(() => {}); };
+    if (controller) check();
+    document.addEventListener('visibilitychange', check);
+    return workers.ready;
+  }).then(() => updateOfflineStatus('● Офлайн готово')).catch(() => updateOfflineStatus('Офлайн недоступний'));
+} else updateOfflineStatus('Офлайн недоступний');
