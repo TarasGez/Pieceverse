@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, WORLDS, countFor, newGame, swap, complete, correctCount, crop, parseSave, shuffle } from '../build/game.js';
+import { LEVELS, WORLDS, countFor, newGame, swap, groupFor, joined, complete, correctCount, crop, parseSave, shuffle } from '../build/game.js';
 test('20 worlds and four difficulty sizes', () => {
   assert.equal(new Set(WORLDS).size, 20);
   assert.deepEqual(LEVELS.map((_, i) => countFor(i)), [12,48,108,192]);
@@ -9,18 +9,55 @@ test('new board contains every piece and is never already solved', () => {
   const input = [0,1,2,3]; assert.deepEqual(shuffle(input, () => 0), [1,2,3,0]); assert.deepEqual(input,[0,1,2,3]);
   for (const n of [12,48,108,192]) { const g=newGame(n,()=>0.999999); assert.deepEqual([...g.order].sort((a,b)=>a-b),Array.from({length:n},(_,i)=>i)); assert.equal(complete(g),false); }
 });
-test('any two distinct slots exchange pieces, invalid swaps do not mutate', () => {
-  const g={order:[2,0,1]}; assert.deepEqual(swap(g,0,1),{order:[0,2,1]}); assert.deepEqual(g.order,[2,0,1]);
-  for (const [a,b] of [[0,0],[-1,0],[0,3],[0.5,1]]) assert.equal(swap(g,a,b),g);
+test('only correctly oriented edge-neighbors join, including away from their final positions', () => {
+  const g={order:[5,6,2,3,9,10,0,1,4,8,7,11]};
+  assert.deepEqual(groupFor(g,0,4).sort((a,b)=>a-b),[0,1,4,5]);
+  assert.equal(joined(g,0,1,4),true);
+  assert.equal(joined(g,1,4,4),false);
+  assert.equal(joined({order:[0,1,2,3,4,5,6,7]},3,4,4),false);
+  assert.equal(joined({order:[1,0,2,3]},0,1,2),false);
 });
-test('all levels can be solved using swaps and exact-position progress', () => {
-  for(let l=0;l<4;l++){let g=newGame(countFor(l));assert.equal(complete(g),false); for(let slot=0;slot<g.order.length;slot++)g=swap(g,slot,g.order.indexOf(slot));assert.equal(complete(g),true);assert.equal(correctCount(g),countFor(l));}
+test('single tiles swap and invalid moves leave the original unchanged', () => {
+  const g={order:[2,0,1,5,3,4]};
+  const singles={order:[3,1,5,0,4,2]};
+  assert.deepEqual(swap(singles,0,2,3),{order:[5,1,3,0,4,2]});
+  for(const [a,b] of [[0,0],[-1,0],[0,6],[0.5,1]])assert.equal(swap(g,a,b,3),g);
+});
+test('a glued block moves intact, including overlapping old and new footprints', () => {
+  const g={order:[5,6,0,3,2,1,7,4]};
+  assert.deepEqual(groupFor(g,0,4).sort((a,b)=>a-b),[0,1]);
+  const shifted=swap(g,0,1,4);
+  assert.deepEqual(shifted.order,[0,5,6,3,2,1,7,4]);
+  assert.deepEqual(groupFor(shifted,1,4).sort((a,b)=>a-b),[1,2]);
+  assert.deepEqual(g.order,[5,6,0,3,2,1,7,4]);
+  assert.equal(swap(g,0,3,4),g);
+});
+test('reject moves that would break a second glued group; exchange matching blocks intact', () => {
+  const g={order:[4,5,2,3,0,1,6,7]};
+  assert.equal(swap(g,0,1,4),g);
+  assert.equal(swap(g,0,2,4),g);
+  assert.deepEqual(swap(g,0,4,4).order,[0,1,2,3,4,5,6,7]);
+});
+test('two groups merge after a move and can be moved as one',()=>{
+  const g={order:[4,5,0,6,3,2,1,7]};
+  const merged=swap(g,2,3,4);
+  assert.deepEqual(merged.order,[4,5,6,0,3,2,1,7]);
+  assert.deepEqual(groupFor(merged,1,4).sort((a,b)=>a-b),[0,1,2]);
+});
+test('all difficulty sizes can be completed by exchanging two glued halves', () => {
+  for(let l=0;l<4;l++){
+    const {cols}=LEVELS[l], n=countFor(l);
+    const g={order:Array.from({length:n},(_,i)=>Math.floor(i/cols)*cols+(i%cols+cols/2)%cols)};
+    assert.equal(complete(g),false);
+    const solved=swap(g,0,cols/2,cols);
+    assert.equal(complete(solved),true);assert.equal(correctCount(solved),n);
+  }
 });
 test('crop reaches exact corners at all sizes', () => {
   for(const {cols,rows} of LEVELS){assert.equal(crop(0,cols,rows).position,'0% 0%');assert.equal(crop(cols*rows-1,cols,rows).position,'100% 100%');}
 });
 test('saved boards resume and invalid permutations are rejected',()=>{
-  const g=swap(newGame(12),0,1),save={world:0,level:0,games:{'0:0':g},unlocked:[]};assert.deepEqual(parseSave(JSON.stringify(save)),save);assert.deepEqual(parseSave('{'),{world:0,level:0,games:{},unlocked:[]});assert.deepEqual(parseSave(JSON.stringify({games:{'0:0':{order:Array(12).fill(0)}}})).games,{});
+  const g=swap(newGame(12),0,1,4),save={world:0,level:0,games:{'0:0':g},unlocked:[]};assert.deepEqual(parseSave(JSON.stringify(save)),save);assert.deepEqual(parseSave('{'),{world:0,level:0,games:{},unlocked:[]});assert.deepEqual(parseSave(JSON.stringify({games:{'0:0':{order:Array(12).fill(0)}}})).games,{});
 });
 test('legacy saves migrate with placed pieces preserved; completed worlds stay unlocked',()=>{
   const order=Array.from({length:12},(_,i)=>11-i),old=parseSave(JSON.stringify({games:{'0:0':{order,placed:[3,7]},'1:0':{order,placed:order}}}));assert.equal(old.games['0:0'].order[3],3);assert.equal(old.games['0:0'].order[7],7);assert.equal(new Set(old.games['0:0'].order).size,12);assert.deepEqual(old.unlocked,[1]);old.games['1:0']=newGame(12);assert.deepEqual(parseSave(JSON.stringify(old)).unlocked,[1]);
