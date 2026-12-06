@@ -106,7 +106,11 @@ app.addEventListener('change',event=>{const el=event.target;if(el instanceof HTM
 app.addEventListener('click',event=>{
   const target=event.target;if(!(target instanceof Element))return;const el=target.closest<HTMLButtonElement>('button');if(!el)return;
   if(el.dataset.folder!==undefined){folder=Number(el.dataset.folder);view='scenes';render();window.scrollTo(0,0);return;}
-  if(el.dataset.scene!==undefined){switchGame(Number(el.dataset.scene),save.level);window.scrollTo(0,0);return;}
+  if(el.dataset.scene!==undefined){
+    const id=Number(el.dataset.scene);
+    const existing=LEVELS.findIndex((_,l)=>{const saved=save.games[keyFor(id,l)];return saved&&!complete(saved);});
+    switchGame(id,existing>=0?existing:save.level);window.scrollTo(0,0);return;
+  }
   if(el.dataset.slot!==undefined){choose(Number(el.dataset.slot));return;}
   switch(el.dataset.action){
     case 'worlds':view='worlds';window.scrollTo(0,0);break;
@@ -127,9 +131,9 @@ let suppressClick = false;
 app.addEventListener('pointerdown', event => {
   suppressClick = false;
   const target = event.target;
-  if (!(target instanceof Element) || event.button !== 0 || !event.isPrimary || drag || complete(game())) return;
+  if (view !== 'play' || !(target instanceof Element) || event.button !== 0 || !event.isPrimary || drag) return;
   const source = target.closest<HTMLElement>('[data-slot]');
-  if (!source || (zoom && event.pointerType === 'touch')) return;
+  if (!source || complete(game()) || (zoom && event.pointerType === 'touch')) return;
   const slot = Number(source.dataset.slot);
   const slots = new Set(groupFor(game(), slot, LEVELS[save.level].cols));
   const sources = [...app.querySelectorAll<HTMLElement>('[data-slot]')].filter(el => slots.has(Number(el.dataset.slot)));
@@ -145,7 +149,7 @@ app.addEventListener('pointermove', event => {
       const rect = source.getBoundingClientRect();
       const tile = document.createElement('div');
       tile.className = source.className;
-      tile.classList.remove('selected');
+      tile.classList.remove('selected','snap','hint-source','hint-target');
       tile.style.cssText = source.style.cssText;
       Object.assign(tile.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
       ghost.append(tile);
