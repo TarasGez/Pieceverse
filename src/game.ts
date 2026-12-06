@@ -4,13 +4,41 @@ export const LEVELS = [
   { name: 'Складний', cols: 12, rows: 9 },
   { name: 'Експерт', cols: 16, rows: 12 },
 ] as const;
-export const WORLDS = [
-  'Альпійське озеро', 'Кіберпанк', 'Космічна станція', 'Затоплене місто',
-  'Стародавній Єгипет', 'Шлях самурая', 'Долина драконів', 'Середньовічний замок',
-  'Дикі джунглі', 'Підводний світ', 'Мотоцикли в пустелі', 'Ретрофутуризм',
-  'Полярне сяйво', 'Японський сад', 'Вулканічний острів', 'Корабель у штормі',
-  'Саванна', 'Осінній ліс', 'Місто на хмарах', 'Зимова обсерваторія',
+export const THEMES = [
+  { title: 'Таємниці природи', clue: 'Місця, де сама природа творить неможливе.', glyph: '✧' },
+  { title: 'Міста, яких не існує', clue: 'Міські історії на межі реальності й фантазії.', glyph: '◇' },
+  { title: 'За межами Землі', clue: 'Подорож у невідоме за межами знайомого неба.', glyph: '◎' },
+  { title: 'Глибини', clue: 'Інший всесвіт під поверхнею води.', glyph: '≋' },
+  { title: 'Забуті легенди', clue: 'Світ давніх міфів та неймовірних відкриттів.', glyph: '✦' },
 ] as const;
+export const SCENES = [
+  { title: 'Ліс тисячі вогнів', clue: 'Щось світиться серед тиші.' },
+  { title: 'Кришталева брама', clue: 'Холод зберігає таємницю.' },
+  { title: 'Каскад у хмарах', clue: 'Почуй силу стихії.' },
+  { title: 'Серце вулкана', clue: 'Тепло пробивається крізь камінь.' },
+  { title: 'Канал ліхтарів', clue: 'Місто оживає після заходу.' },
+  { title: 'Експрес над дахами', clue: 'Дорога веде вище, ніж здається.' },
+  { title: 'Собор у небі', clue: 'Тут гравітація не має влади.' },
+  { title: 'Брама золотого ринку', clue: 'За порогом чекає інша епоха.' },
+  { title: 'Під кільцями Сатурна', clue: 'Подивись на небо іншого світу.' },
+  { title: 'Останній дослідник', clue: 'Хтось знайшов слід минулого.' },
+  { title: 'Орбітальна перлина', clue: 'Щось обертається серед зірок.' },
+  { title: 'Сад чужої планети', clue: 'Життя має незнайомі форми.' },
+  { title: 'Корабель без часу', clue: 'Море пам’ятає більше за людей.' },
+  { title: 'Танець медуз', clue: 'Світло рухається в темряві.' },
+  { title: 'Палац припливів', clue: 'Архітектура, яку приховала вода.' },
+  { title: 'Тихий велетень', clue: 'Під поверхнею є щось величезне.' },
+  { title: 'Брама дракона', clue: 'Легенда має тінь.' },
+  { title: 'Бібліотека годинникаря', clue: 'Час зберігає історії.' },
+  { title: 'Кришталева цитадель', clue: 'Між кристалами заховано світло.' },
+  { title: 'Святилище самурая', clue: 'Шлях веде крізь осінню тишу.' },
+] as const;
+export const SCENES_PER_THEME = 4;
+export const sceneIds = (theme: number) => Number.isInteger(theme) && theme >= 0 && theme < THEMES.length
+  ? Array.from({length: SCENES_PER_THEME}, (_, i) => theme * SCENES_PER_THEME + i) : [];
+export const themeFor = (scene: number) => Math.floor(scene / SCENES_PER_THEME);
+export const sceneImage = (scene: number) => './scenes/' + String(scene + 1).padStart(2, '0') + '.svg';
+export const revealedImage = (save: Save, scene: number) => save.unlocked.includes(scene) ? sceneImage(scene) : null;
 export interface Game { order: number[] }
 export interface Save { world: number; level: number; games: Record<string, Game>; unlocked: number[] }
 export const keyFor = (world: number, level: number) => `${world}:${level}`;
@@ -51,6 +79,20 @@ export function groupFor(game: Game, slot: number, cols: number): number[] {
     }
   }
   return [...group];
+}
+export function newJoinedSlots(before: Game, after: Game, cols: number): number[] {
+  const prior = new Map(before.order.map((id, slot) => [id, slot]));
+  const result = new Set<number>();
+  for (let slot = 0; slot < after.order.length; slot++) {
+    for (const neighbor of [slot + 1, slot + cols]) {
+      if (!joined(after, slot, neighbor, cols)) continue;
+      const a = prior.get(after.order[slot]), b = prior.get(after.order[neighbor]);
+      if (a !== undefined && b !== undefined && !joined(before, a, b, cols)) {
+        result.add(slot); result.add(neighbor);
+      }
+    }
+  }
+  return [...result];
 }
 function preservesJoins(before: Game, after: Game, cols: number): boolean {
   const positions = new Map(after.order.map((id, slot) => [id, slot]));
@@ -95,11 +137,11 @@ export function parseSave(raw: string | null): Save {
   try {
     const value: unknown = JSON.parse(raw);
     if (!record(value)) return fallback;
-    if (validIndex(value.world, WORLDS.length)) fallback.world = value.world;
+    if (validIndex(value.world, SCENES.length)) fallback.world = value.world;
     if (validIndex(value.level, LEVELS.length)) fallback.level = value.level;
-    if (validIds(value.unlocked, WORLDS.length)) fallback.unlocked = value.unlocked;
+    if (validIds(value.unlocked, SCENES.length)) fallback.unlocked = value.unlocked;
     if (!record(value.games)) return fallback;
-    for (let w = 0; w < WORLDS.length; w++) for (let l = 0; l < LEVELS.length; l++) {
+    for (let w = 0; w < SCENES.length; w++) for (let l = 0; l < LEVELS.length; l++) {
       const key = keyFor(w, l), game = value.games[key], count = countFor(l);
       if (!record(game) || !validIds(game.order, count) || game.order.length !== count) continue;
       let order = game.order;
