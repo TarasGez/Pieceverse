@@ -198,7 +198,7 @@ export function illustration(index){
   '<radialGradient id="vignette" cx=".5" cy=".48" r=".72"><stop offset=".44" stop-color="#050617" stop-opacity="0"/><stop offset="1" stop-color="#050617" stop-opacity=".65"/></radialGradient></defs>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720">'+defs+rect(0,0,W,H,'url(#sky)')+texture(r,240,0,380,p[4],.45)+painters[family](r,p,v)+details(r,p,index)+texture(r,500,0,H,p[4],.14)+rect(0,0,W,H,'url(#vignette)')+'</svg>';
 }
-export async function buildArt(root){
+export async function buildArt(root, sceneIndexes){
   await mkdir(root,{recursive:true});
-  for(let i=0;i<20;i++)await writeFile(root+'/'+String(i+1).padStart(2,'0')+'.svg',illustration(i));
+  for(const i of sceneIndexes)await writeFile(root+'/'+String(i+1).padStart(2,'0')+'.svg',illustration(i));
 }
