@@ -99,7 +99,7 @@ test('existing out-of-order saves retain progress but resume the earliest unfini
   assert.equal(save.games['9:0'].order[0],2);
 });
 
-test('first two levels in each world use the new WebP artwork, without changing scene identities',()=>{
+test('all levels use WebP artwork, without changing scene identities',()=>{
   assert.deepEqual(SCENES.map((_,i)=>i).filter(i=>sceneImage(i).endsWith('.webp')),Array.from({length:20},(_,i)=>i));
   assert.equal(sceneImage(0),'./scenes/01.webp');
   assert.equal(sceneImage(19),'./scenes/20.webp');
