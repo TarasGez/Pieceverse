@@ -100,7 +100,7 @@ test('existing out-of-order saves retain progress but resume the earliest unfini
 });
 
 test('first two levels in each world use the new WebP artwork, without changing scene identities',()=>{
-  assert.deepEqual(SCENES.map((_,i)=>i).filter(i=>sceneImage(i).endsWith('.webp')),[0,1,4,5,8,9,12,13,16,17]);
+  assert.deepEqual(SCENES.map((_,i)=>i).filter(i=>sceneImage(i).endsWith('.webp')),Array.from({length:20},(_,i)=>i));
   assert.equal(sceneImage(0),'./scenes/01.webp');
-  assert.equal(sceneImage(19),'./scenes/20.svg');
+  assert.equal(sceneImage(19),'./scenes/20.webp');
 });
