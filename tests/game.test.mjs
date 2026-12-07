@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, THEMES, SCENES, sceneIds, sceneImage, revealedImage, newJoinedSlots, countFor, newGame, swap, groupFor, joined, complete, correctCount, crop, parseSave, shuffle } from '../build/game.js';
-test('20 worlds and four difficulty sizes', () => {
+import { LEVELS, THEMES, SCENES, sceneIds, firstIncompleteScene, sceneImage, revealedImage, newJoinedSlots, countFor, newGame, swap, groupFor, joined, complete, correctCount, crop, parseSave, shuffle } from '../build/game.js';
+test('20 scenes and four difficulty sizes', () => {
   assert.equal(new Set(SCENES.map(scene=>scene.title)).size, 20);
   assert.equal(THEMES.length,5);
   assert.deepEqual(THEMES.flatMap((_,i)=>sceneIds(i)),Array.from({length:20},(_,i)=>i));
@@ -77,4 +77,24 @@ test('join animation targets only newly formed edges, not translated existing ed
   const merged=swap(g,2,3,4);
   assert.deepEqual(newJoinedSlots(g,merged,4).sort((a,b)=>a-b),[1,2]);
   assert.deepEqual(newJoinedSlots(merged,merged,4),[]);
+});
+
+test('world progression returns only the first incomplete scene and never skips an unfinished level',()=>{
+  const save=parseSave(null);
+  assert.equal(firstIncompleteScene(save,2),8);
+  assert.equal(firstIncompleteScene(save,0),0);
+  save.unlocked.push(8);
+  assert.equal(firstIncompleteScene(save,2),9);
+  save.unlocked.push(11);
+  assert.equal(firstIncompleteScene(save,2),9);
+  save.unlocked.push(9,10);
+  assert.equal(firstIncompleteScene(save,2),undefined);
+  assert.equal(firstIncompleteScene(save,3),12);
+  assert.equal(firstIncompleteScene(save,-1),undefined);
+});
+test('existing out-of-order saves retain progress but resume the earliest unfinished scene',()=>{
+  const save=parseSave(JSON.stringify({world:11,level:0,unlocked:[8,10],games:{'9:0':{order:[2,3,0,1,6,7,4,5,10,11,8,9]}}}));
+  assert.equal(firstIncompleteScene(save,2),9);
+  assert.equal(firstIncompleteScene(parseSave(JSON.stringify(save)),2),9);
+  assert.equal(save.games['9:0'].order[0],2);
 });

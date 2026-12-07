@@ -36,6 +36,8 @@ export const SCENES = [
 export const SCENES_PER_THEME = 4;
 export const sceneIds = (theme: number) => Number.isInteger(theme) && theme >= 0 && theme < THEMES.length
   ? Array.from({length: SCENES_PER_THEME}, (_, i) => theme * SCENES_PER_THEME + i) : [];
+export const firstIncompleteScene = (save: Save, theme: number): number | undefined =>
+  sceneIds(theme).find(scene => !save.unlocked.includes(scene));
 export const themeFor = (scene: number) => Math.floor(scene / SCENES_PER_THEME);
 export const sceneImage = (scene: number) => './scenes/' + String(scene + 1).padStart(2, '0') + '.svg';
 export const revealedImage = (save: Save, scene: number) => save.unlocked.includes(scene) ? sceneImage(scene) : null;
