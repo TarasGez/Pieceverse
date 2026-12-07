@@ -3,7 +3,7 @@
 /* Mystery atlas: abstract portals never reveal the scene images. */
 .brand-button{padding:0;border:0;background:transparent;text-align:left;min-height:44px}
 .atlas{padding:28px 0 32px}.atlas h1{max-width:640px}.atlas-intro{margin:9px 0 20px;max-width:520px}
-.resume{margin-bottom:18px}.back{background:transparent;padding:.35rem 0;border:0;color:var(--accent);margin-bottom:14px;text-align:left}.back:hover{text-decoration:underline}
+.back{background:transparent;padding:.35rem 0;border:0;color:var(--accent);margin-bottom:14px;text-align:left}.back:hover{text-decoration:underline}
 .theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .theme-0{--portal:#73d6b3;--portal-dark:#16453c}.theme-1{--portal:#efa8be;--portal-dark:#492948}.theme-2{--portal:#aba1ff;--portal-dark:#282e6a}.theme-3{--portal:#76dfed;--portal-dark:#12465d}.theme-4{--portal:#f2c68d;--portal-dark:#593747}
 .theme-card{display:flex;align-items:center;text-align:left;gap:14px;min-height:126px;padding:13px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(115deg,var(--portal-dark),var(--panel) 70%);position:relative;overflow:hidden}
@@ -11,7 +11,7 @@
 .portal::before{content:"";position:absolute;inset:8px;border:1px dashed var(--portal);border-radius:50%;opacity:.55}
 .theme-info,.scene-info{display:grid;gap:6px;flex:1;min-width:0}.theme-info strong,.scene-info strong{font-size:1.04rem;line-height:1.2}.theme-info>span,.scene-info>span{font-size:.77rem;line-height:1.35;color:var(--muted)}.theme-info small,.scene-info small{color:var(--portal);font-size:.72rem;font-weight:650}.theme-arrow{font-size:24px;color:var(--portal)}
 .scene-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.scene-card{padding:0;display:flex;flex-direction:column;text-align:left;overflow:hidden;border-radius:14px;background:var(--panel);min-width:0}
-.scene-card img,.mystery-cover{width:100%;aspect-ratio:4/3;display:block;object-fit:cover}.mystery-cover{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,var(--portal-dark),#101622 78%);color:var(--portal);overflow:hidden}.mystery-cover::after{content:"";position:absolute;inset:16%;border:1px solid var(--portal);opacity:.28;transform:rotate(45deg);border-radius:15px}.mystery-cover>span{font-size:44px;filter:drop-shadow(0 0 12px var(--portal))}.mystery-cover b{position:absolute;bottom:8px;right:11px;font-size:.7rem;letter-spacing:.1em;opacity:.8}.scene-info{padding:13px}
+.scene-card img{width:100%;aspect-ratio:4/3;display:block;object-fit:cover}.scene-info{padding:13px}
 .play .controls{margin-top:15px}.tile.hint-source::after{border-color:var(--accent);border-width:3px}.tile.hint-target::after{border:3px dashed #ffd38d}.tile.snap::before{content:"";position:absolute;inset:0;pointer-events:none;background:#d3fff2;animation:join-flash .5s ease-out both}
 .board.reveal::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 28%,#fff9 49%,transparent 70%);transform:translateX(-130%);animation:reveal-sweep .95s .15s ease-out both}
 .board.reveal{animation:reveal-glow 1.15s ease-out}.success{animation:success-in .45s ease-out both}
@@ -19,6 +19,6 @@
 @keyframes reveal-sweep{to{transform:translateX(130%)}}
 @keyframes reveal-glow{0%,100%{filter:none}45%{filter:brightness(1.25) saturate(1.22)}}
 @keyframes success-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@media(min-width:681px) and (prefers-reduced-motion:no-preference){.theme-card,.scene-card{transition:transform .18s,border-color .18s}.theme-card:hover,.scene-card:hover{transform:translateY(-3px)}}
+@media(min-width:681px) and (prefers-reduced-motion:no-preference){.theme-card{transition:transform .18s,border-color .18s}.theme-card:not(:disabled):hover{transform:translateY(-3px)}}
 @media(max-width:680px){.atlas{padding:20px 0}.theme-grid{grid-template-columns:1fr;gap:10px}.theme-card{min-height:105px}.portal{flex-basis:68px;font-size:30px}.scene-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.scene-info{padding:10px}.scene-info strong{font-size:.9rem}.play .tray-panel{padding:10px}.play .back{margin-bottom:9px}}
 @media(prefers-reduced-motion:reduce){.tile.snap::before,.board.reveal,.board.reveal::after,.success{animation:none}.tile.snap::before,.board.reveal::after{display:none}}
