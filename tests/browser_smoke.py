@@ -63,6 +63,7 @@ with sync_playwright() as p:
         page.locator('[data-folder="0"]').click()
         expect(page.locator('.play .eyebrow').first).to_have_text('РІВЕНЬ 2 / 4')
         expect(page.locator('[data-scene]')).to_have_count(0)
+        assert page.evaluate("async()=>{const img=new Image();img.src='./scenes/02.webp';await img.decode();return img.naturalWidth===1200 && img.naturalHeight===900}")
         assert page.evaluate("async()=>{const img=new Image();img.src='./scenes/20.svg';await img.decode();return img.naturalWidth===960}")
         expect(page.locator('[data-slot]')).to_have_count(12)
         page.locator('#level').select_option('3')
