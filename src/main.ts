@@ -40,7 +40,7 @@ function renderWorlds() {
   }).join('')}</div></section>`;
 }
 function renderCollection() {
-  const completed=SCENES.flatMap((scene,id)=>worldDone(id)?[`<article class="scene-card theme-${themeFor(id)}"><img src="${sceneImage(id)}" alt="" width="960" height="720"><span class="scene-info"><strong>${scene.title}</strong><small>${THEMES[themeFor(id)].title}</small></span></article>`]:[]);
+  const completed=SCENES.flatMap((scene,id)=>worldDone(id)?[`<article class="scene-card theme-${themeFor(id)}"><img src="${sceneImage(id)}" alt="" width="1200" height="900"><span class="scene-info"><strong>${scene.title}</strong><small>${THEMES[themeFor(id)].title}</small></span></article>`]:[]);
   return `<section class="atlas"><button class="back" data-action="worlds">← Усі світи</button><h1>Колекція</h1>${completed.length?`<div class="scene-grid">${completed.join('')}</div>`:'<p class="muted atlas-intro">Тут з’являться завершені картини.</p>'}</section>`;
 }
 function hintMove(g: Game, cols: number): [number, number] | null {

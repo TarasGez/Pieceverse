@@ -7,19 +7,13 @@ import { SCENES, sceneImage } from '../build/game.js';
 test('all 20 distinct mystery scenes, manifest and PWA icons are in production build', async()=>{
   const paths=SCENES.map((_,i)=>sceneImage(i));
   assert.deepEqual((await readdir('dist/scenes')).sort(),paths.map(p=>p.split('/').pop()).sort());
-  assert.equal(paths.filter(p=>p.endsWith('.webp')).length,10);
+  assert.equal(paths.filter(p=>p.endsWith('.webp')).length,20);
   const scenes=new Set();
   for(const path of paths){
     const image=await readFile('dist/'+path);
-    if(path.endsWith('.webp')){
-      assert.equal(image.toString('ascii',0,4),'RIFF');
-      assert.equal(image.toString('ascii',8,12),'WEBP');
-      assert.deepEqual(image,await readFile('public/'+path));
-    }else{
-      const svg=image.toString('utf8');
-      assert.match(svg,/^<svg .*width="960" height="720"/);
-      assert.match(svg,/<\/svg>$/);assert.match(svg,/radialGradient/);
-    }
+    assert.equal(image.toString('ascii',0,4),'RIFF');
+    assert.equal(image.toString('ascii',8,12),'WEBP');
+    assert.deepEqual(image,await readFile('public/'+path));
     scenes.add(image.toString('base64'));
   }
   assert.equal(scenes.size,20);
@@ -35,7 +29,7 @@ test('service worker precaches all files, cleans stale versions and returns cach
   vm.runInNewContext(await readFile('dist/sw.js','utf8'),{self,caches,URL,Request,fetch:async()=>{fetchCalls++;throw new Error('offline');}});
   let result;const run=async(name)=>{handlers[name]({waitUntil:p=>{result=p;}});await result;};failInstall=true;await assert.rejects(run('install'),/incomplete cache/);assert.equal(skipped,0);assert.deepEqual(deleted,[]);failInstall=false;await run('install');assert.equal(cacheData.size,28);assert.equal(skipped,1);assert.deepEqual(deleted,[]);await run('activate');assert.deepEqual(deleted,[old]);assert.equal(claimed,1);
   const request=async(url,mode='same-origin')=>{let response;handlers.fetch({request:{url,method:'GET',mode},respondWith:p=>{response=p;}});return response;};
-  assert.deepEqual(await request(root+'scenes/20.svg'),{cached:'./scenes/20.svg'});assert.deepEqual(await request(root+'scenes/01.webp'),{cached:'./scenes/01.webp'});assert.equal(fetchCalls,0);
+  assert.deepEqual(await request(root+'scenes/20.webp'),{cached:'./scenes/20.webp'});assert.deepEqual(await request(root+'scenes/01.webp'),{cached:'./scenes/01.webp'});assert.equal(fetchCalls,0);
   assert.deepEqual(await request(root+'unknown','navigate'),{cached:'./index.html'});assert.equal(fetchCalls,1);
   assert.equal(await request('https://outside.test/'),undefined);
 });
