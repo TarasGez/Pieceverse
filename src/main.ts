@@ -1,4 +1,4 @@
-import { LEVELS, THEMES, SCENES, sceneIds, themeFor, sceneImage, revealedImage, newJoinedSlots, keyFor, countFor, newGame, swap, groupFor, joined, correctCount, complete, crop, parseSave, type Save, type Game } from './game.js';
+import { LEVELS, THEMES, SCENES, sceneIds, firstIncompleteScene, themeFor, sceneImage, newJoinedSlots, keyFor, countFor, newGame, swap, groupFor, joined, correctCount, complete, crop, parseSave, type Save, type Game } from './game.js';
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('Missing app root');
 const app = root;
@@ -9,13 +9,20 @@ let save: Save;
 try { save = parseSave(localStorage.getItem(STORAGE)); } catch { save = parseSave(null); storageAvailable = false; }
 let selected: number | null = null, hint = false, zoom = false, message = '';
 let offlineStatus = 'Офлайн-кеш готується';
-let view: 'worlds' | 'scenes' | 'play' = 'worlds';
-let folder = themeFor(save.world);
+let view: 'worlds' | 'collection' | 'play' = 'worlds';
 const currentKey = () => keyFor(save.world,save.level);
 function game(): Game { return save.games[currentKey()] ??= newGame(countFor(save.level)); }
 function persist() { try { localStorage.setItem(STORAGE,JSON.stringify(save)); } catch { storageAvailable = false; } }
 function worldDone(w: number) { return save.unlocked.includes(w); }
-function switchGame(w: number,l: number) {view='play';folder=themeFor(w);save.world=w;save.level=l;selected=null;hint=false;zoom=false;message='';game();persist();render();}
+function switchGame(w: number,l: number) {view='play';save.world=w;save.level=l;selected=null;hint=false;zoom=false;message='';game();persist();render();}
+function openWorld(theme: number) {
+  const id = firstIncompleteScene(save, theme);
+  if (id === undefined) return;
+  const preferred = save.games[keyFor(id,save.level)];
+  const existing = LEVELS.findIndex((_,l)=>{const saved=save.games[keyFor(id,l)];return saved&&!complete(saved);});
+  switchGame(id, preferred && !complete(preferred) ? save.level : existing>=0 ? existing : save.level);
+  window.scrollTo(0,0);
+}
 function pieceStyle(id: number) { const {cols,rows}=LEVELS[save.level];const c=crop(id,cols,rows);return `background-image:url('${sceneImage(save.world)}');background-size:${c.size};background-position:${c.position}`; }
 function seamClasses(g: Game, slot: number, cols: number): string {
   return [[slot - cols, 'join-top'], [slot + 1, 'join-right'], [slot + cols, 'join-bottom'], [slot - 1, 'join-left']]
@@ -23,20 +30,18 @@ function seamClasses(g: Game, slot: number, cols: number): string {
     .map(([, name]) => name).join(' ');
 }
 function header() {
-  return `<header class="top"><button class="brand brand-button" data-action="worlds" aria-label="Pieceverse — світи"><span class="mark">✦</span> piece<span>verse</span></button><span class="offline">${offlineStatus}</span><button class="quiet" data-action="worlds">Колекція <b>${save.unlocked.length}/${SCENES.length}</b></button></header>`;
+  return `<header class="top"><button class="brand brand-button" data-action="worlds" aria-label="Pieceverse — світи"><span class="mark">✦</span> piece<span>verse</span></button><span class="offline">${offlineStatus}</span><button class="quiet" data-action="collection">Колекція <b>${save.unlocked.length}/${SCENES.length}</b></button></header>`;
 }
 function renderWorlds() {
-  const resume=save.games[currentKey()] && !complete(save.games[currentKey()]);
-  return `<section class="atlas"><p class="eyebrow">АТЛАС НЕВІДОМОГО</p><h1>Відкрий те, чого ще не бачив.</h1><p class="muted atlas-intro">Обери світ. Збери приховану сцену, щоб відкрити її в колекції.</p>
-  ${resume?`<button class="primary resume" data-action="resume">Продовжити пазл</button>`:''}
-  <div class="theme-grid">${THEMES.map((theme,i)=>`<button class="theme-card theme-${i}" data-folder="${i}"><span class="portal" aria-hidden="true">${theme.glyph}</span><span class="theme-info"><strong>${theme.title}</strong><span>${theme.clue}</span><small>${sceneIds(i).filter(worldDone).length} / ${sceneIds(i).length} відкрито</small></span><span aria-hidden="true" class="theme-arrow">›</span></button>`).join('')}</div></section>`;
-}
-function renderScenes() {
-  const theme=THEMES[folder];
-  return `<section class="atlas"><button class="back" data-action="worlds">← Усі світи</button><p class="eyebrow">СВІТ ${folder+1} / ${THEMES.length}</p><h1>${theme.title}</h1><p class="muted atlas-intro">${theme.clue}</p><div class="scene-grid">${sceneIds(folder).map((id,i)=>{
-    const revealed=revealedImage(save,id), played=LEVELS.some((_,l)=>Boolean(save.games[keyFor(id,l)]));
-    return `<button class="scene-card theme-${folder}" data-scene="${id}">${revealed?`<img src="${revealed}" alt="" width="960" height="720">`:`<span class="mystery-cover" aria-hidden="true"><span>✦</span><b>0${i+1}</b></span>`}<span class="scene-info"><strong>${revealed?SCENES[id].title:`Прихована сцена 0${i+1}`}</strong><span>${revealed?'Відкрито · зіграти ще раз':SCENES[id].clue}</span><small>${revealed?'✓ У колекції':played?'Продовжити':'Відкрити пазл'}</small></span></button>`;
+  return `<section class="atlas"><p class="eyebrow">АТЛАС НЕВІДОМОГО</p><h1>Відкрий те, чого ще не бачив.</h1><p class="muted atlas-intro">Обери світ. Проходь рівні один за одним.</p>
+  <div class="theme-grid">${THEMES.map((theme,i)=>{
+    const next=firstIncompleteScene(save,i), completed=next===undefined;
+    return `<button class="theme-card theme-${i}" data-folder="${i}" ${completed?'disabled':''}><span class="portal" aria-hidden="true">${theme.glyph}</span><span class="theme-info"><strong>${theme.title}</strong><span>${theme.clue}</span><small>${sceneIds(i).filter(worldDone).length} / ${sceneIds(i).length} пройдено · ${completed?'Світ завершено':'Рівень '+(next%4+1)}</small></span><span aria-hidden="true" class="theme-arrow">${completed?'✓':'›'}</span></button>`;
   }).join('')}</div></section>`;
+}
+function renderCollection() {
+  const completed=SCENES.flatMap((scene,id)=>worldDone(id)?[`<article class="scene-card theme-${themeFor(id)}"><img src="${sceneImage(id)}" alt="" width="960" height="720"><span class="scene-info"><strong>${scene.title}</strong><small>${THEMES[themeFor(id)].title}</small></span></article>`]:[]);
+  return `<section class="atlas"><button class="back" data-action="worlds">← Усі світи</button><h1>Колекція</h1>${completed.length?`<div class="scene-grid">${completed.join('')}</div>`:'<p class="muted atlas-intro">Тут з’являться завершені картини.</p>'}</section>`;
 }
 function hintMove(g: Game, cols: number): [number, number] | null {
   for (let target=0;target<g.order.length;target++) {
@@ -48,17 +53,18 @@ function hintMove(g: Game, cols: number): [number, number] | null {
 }
 function render() {
   if(view!=='play'){
-    app.innerHTML=header()+(view==='worlds'?renderWorlds():renderScenes())+footer();
+    app.innerHTML=header()+(view==='worlds'?renderWorlds():renderCollection())+footer();
     return;
   }
   const g=game(), {cols,rows}=LEVELS[save.level], count=countFor(save.level), done=complete(g), correct=correctCount(g);
   const selectedGroup = new Set(selected === null ? [] : groupFor(g, selected, cols));
   const move=hint&&!done?hintMove(g,cols):null;
-  const title=worldDone(save.world)?SCENES[save.world].title:'Прихована сцена 0'+(save.world%4+1);
-  app.innerHTML=header()+`<section class="play"><button class="back" data-action="scenes">← ${THEMES[folder].title}</button><div class="play-head"><div><p class="eyebrow">СЦЕНА ${save.world%4+1} / 4</p><h2>${title}</h2></div><label class="difficulty">Складність<select id="level">${LEVELS.map((l,i)=>`<option value="${i}" ${save.level===i?'selected':''}>${l.name} · ${countFor(i)}</option>`).join('')}</select></label></div>
+  const folder=themeFor(save.world), next=firstIncompleteScene(save,folder);
+  const title=done?SCENES[save.world].title:THEMES[folder].title;
+  app.innerHTML=header()+`<section class="play"><button class="back" data-action="worlds">← Усі світи</button><div class="play-head"><div><p class="eyebrow">РІВЕНЬ ${save.world%4+1} / 4</p><h2>${title}</h2></div><label class="difficulty">Складність<select id="level">${LEVELS.map((l,i)=>`<option value="${i}" ${save.level===i?'selected':''}>${l.name} · ${countFor(i)}</option>`).join('')}</select></label></div>
   <div class="progress-line"><progress max="${count}" value="${correct}" aria-label="Фрагментів на правильних місцях"></progress><b>${correct}/${count}</b></div>
   <div class="layout"><div class="board-scroll"><div class="board ${zoom?'zoom':''} ${done?'done':''}" style="--cols:${cols};--rows:${rows}" role="group" aria-label="Поле пазла">${g.order.map((id,slot)=>`<button class="tile ${selectedGroup.has(slot)?'selected':''} ${seamClasses(g, slot, cols)} ${move?.[0]===slot?'hint-source':''} ${move?.[1]===slot?'hint-target':''}" data-slot="${slot}" data-piece="${id}" aria-label="Фрагмент у комірці ${Math.floor(slot/cols)+1}, ${slot%cols+1}" aria-pressed="${selectedGroup.has(slot)}" style="${pieceStyle(id)}" ${done?'disabled':''}></button>`).join('')}</div></div>
-  <aside class="tray-panel">${done?`<div class="success"><span>✦</span><p class="eyebrow">НОВА КАРТИНА ВІДКРИТА</p><h2>${SCENES[save.world].title}</h2><p>Збережено до твоєї колекції.</p><button class="primary" data-action="next">Наступна сцена</button><button data-action="scenes">До світу</button></div>`:`<p class="muted instructions">${hint?(move?'Перемісти підсвічений фрагмент до золотого контуру.':'Шукай сусідні фрагменти з однаковими деталями.'):('З’єднуй фрагменти. Правильні сусіди склеюються та рухаються разом.'+(zoom?' У збільшеному полі використовуй торкання.':''))}</p>`}</aside></div>
+  <aside class="tray-panel">${done?`<div class="success"><span>✦</span><p class="eyebrow">НОВА КАРТИНА ВІДКРИТА</p><h2>${SCENES[save.world].title}</h2><p>${next===undefined?'Світ завершено. Усі картини в колекції.':'Збережено до твоєї колекції.'}</p>${next===undefined?'<button class="primary" data-action="worlds">До всіх світів</button>':'<button class="primary" data-action="next">Наступний рівень</button><button data-action="worlds">До всіх світів</button>'}</div>`:`<p class="muted instructions">${hint?(move?'Перемісти підсвічений фрагмент до золотого контуру.':'Шукай сусідні фрагменти з однаковими деталями.'):('З’єднуй фрагменти. Правильні сусіди склеюються та рухаються разом.'+(zoom?' У збільшеному полі використовуй торкання.':''))}</p>`}</aside></div>
   <div class="controls"><button data-action="hint" aria-pressed="${hint}" ${done?'disabled':''}>${hint?'Сховати підказку':'Підказка'}</button><button data-action="shuffle" ${done?'disabled':''}>Перемішати</button><button data-action="zoom" aria-pressed="${zoom}">${zoom?'Зменшити поле':'Збільшити поле'}</button><button data-action="reset">Почати заново</button></div>
   <p class="status" role="status" aria-live="polite">${message || (!storageAvailable?'Не вдалося зберегти прогрес у цьому браузері.':done?'Пазл завершено.':selected!==null?'Обери другий фрагмент.':'Прогрес зберігається на цьому пристрої.')}</p></section>`+footer();
 }
@@ -105,22 +111,16 @@ function trySwap(from: number, to: number) {
 app.addEventListener('change',event=>{const el=event.target;if(el instanceof HTMLSelectElement&&el.id==='level')switchGame(save.world,Number(el.value));});
 app.addEventListener('click',event=>{
   const target=event.target;if(!(target instanceof Element))return;const el=target.closest<HTMLButtonElement>('button');if(!el)return;
-  if(el.dataset.folder!==undefined){folder=Number(el.dataset.folder);view='scenes';render();window.scrollTo(0,0);return;}
-  if(el.dataset.scene!==undefined){
-    const id=Number(el.dataset.scene);
-    const existing=LEVELS.findIndex((_,l)=>{const saved=save.games[keyFor(id,l)];return saved&&!complete(saved);});
-    switchGame(id,existing>=0?existing:save.level);window.scrollTo(0,0);return;
-  }
+  if(el.dataset.folder!==undefined){openWorld(Number(el.dataset.folder));return;}
   if(el.dataset.slot!==undefined){choose(Number(el.dataset.slot));return;}
   switch(el.dataset.action){
     case 'worlds':view='worlds';window.scrollTo(0,0);break;
-    case 'scenes':view='scenes';window.scrollTo(0,0);break;
-    case 'resume':switchGame(save.world,save.level);window.scrollTo(0,0);return;
+    case 'collection':view='collection';window.scrollTo(0,0);break;
     case 'hint':hint=!hint;break;
     case 'zoom':zoom=!zoom;break;
     case 'shuffle':save.games[currentKey()]=newGame(countFor(save.level));selected=null;message='';persist();break;
     case 'reset':if(!window.confirm('Почати цей пазл заново? Його поточний прогрес буде втрачено.'))return;save.games[currentKey()]=newGame(countFor(save.level));selected=null;hint=false;message='';persist();break;
-    case 'next':{const next=sceneIds(folder).find(id=>!worldDone(id));if(next!==undefined){switchGame(next,save.level);window.scrollTo(0,0);return;}view='scenes';window.scrollTo(0,0);break;}
+    case 'next':{if(view!=='play'||!complete(game()))return;openWorld(themeFor(save.world));return;}
     default:return;
   }render();
 });
